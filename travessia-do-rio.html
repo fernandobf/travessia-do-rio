@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Travessia do rio</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #eef5f0;
+        color: #163229;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(92%, 48rem);
+        margin: 2rem auto;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3.5rem);
+        line-height: 1.1;
+        margin-bottom: 0.5rem;
+      }
+      .tag {
+        color: #31634e;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+      .board {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24%;
+        min-height: clamp(19rem, 52vw, 26rem);
+        padding: 1rem 0.6rem;
+        border-radius: 1rem;
+        overflow: hidden;
+        background: #addfed;
+      }
+      .landscape {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .bank {
+        text-align: center;
+      }
+      .bank h2 {
+        display: inline-block;
+        padding: 0.2rem 0.55rem;
+        border-radius: 0.5rem;
+        background: #f5faec;
+      }
+      .boat-label {
+        flex-basis: 100%;
+      }
+      .boat-label[aria-hidden="true"] {
+        visibility: hidden;
+      }
+      .bank ul {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        padding: 0;
+        margin: 0.4rem 0;
+        list-style: none;
+      }
+      .figure {
+        display: grid;
+        justify-items: center;
+        padding: 0.15rem;
+        margin: 0;
+        border: 2px solid transparent;
+        border-radius: 0.65rem;
+        color: #163229;
+        background: #ffffffe8;
+        font-size: 0.8rem;
+        width: clamp(3.4rem, 9vw, 5rem);
+      }
+      .figure svg {
+        width: 100%;
+        height: auto;
+      }
+      .figure[aria-pressed="true"] {
+        border-color: #153b2d;
+        background: #ffe09a;
+      }
+      .figure:disabled {
+        opacity: 1;
+      }
+      .boat {
+        position: absolute;
+        left: 36%;
+        bottom: 10%;
+        transform: translateX(-50%);
+        width: clamp(4.7rem, 16%, 7rem);
+        transition: left 0.9s ease-in-out;
+      }
+      .boat > svg {
+        animation: bob 1.8s ease-in-out infinite;
+      }
+      .ripples {
+        animation: ripples 3s ease-in-out infinite alternate;
+      }
+      @keyframes bob {
+        50% {
+          transform: translateY(-3px) rotate(-3deg);
+        }
+      }
+      @keyframes ripples {
+        to {
+          transform: translateX(10px);
+          opacity: 0.4;
+        }
+      }
+      .dock {
+        position: absolute;
+        z-index: 1;
+        top: 74%;
+        transform: translate(-50%, -50%);
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        border: 2px solid white;
+        border-radius: 50%;
+        box-shadow: 0 3px 0 #173f31;
+      }
+      .dock[data-side="0"] {
+        left: 21%;
+      }
+      .dock[data-side="1"] {
+        left: 76%;
+      }
+      .dock:disabled {
+        visibility: hidden;
+      }
+      .outcome {
+        position: absolute;
+        z-index: 2;
+        left: 50%;
+        top: 48%;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        max-width: 90%;
+        padding: 0.75rem 1.25rem;
+        border-radius: 1rem;
+        color: white;
+        font-size: clamp(1rem, 4vw, 1.6rem);
+        font-weight: 800;
+        text-align: center;
+        pointer-events: none;
+        box-shadow: 0 8px 24px #16322955;
+      }
+      .outcome[data-result="win"] {
+        background: #205742;
+        animation: celebrate 0.65s ease-out both;
+      }
+      .outcome[data-result="loss"] {
+        background: #8d352e;
+        animation: shake 0.5s ease-out both;
+      }
+      @keyframes celebrate {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.55);
+        }
+        65% {
+          transform: translate(-50%, -50%) scale(1.1);
+        }
+      }
+      @keyframes shake {
+        20%,
+        60% {
+          transform: translate(-55%, -50%);
+        }
+        40%,
+        80% {
+          transform: translate(-45%, -50%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .outcome[data-result] {
+          animation: none;
+        }
+      }
+      .boat.arrived {
+        left: 64%;
+      }
+      #boat-cargo {
+        position: absolute;
+        width: 40%;
+        left: 53%;
+        top: -14%;
+      }
+      .boat svg {
+        display: block;
+        width: 100%;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boat {
+          transition: none;
+        }
+        .boat > svg,
+        .ripples {
+          animation: none;
+        }
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 0 0 0.5rem;
+      }
+      .panel {
+        background: white;
+        border-radius: 1rem;
+        padding: 1rem;
+        margin-top: 1rem;
+      }
+      label {
+        display: block;
+        font-weight: bold;
+      }
+      select,
+      button {
+        font: inherit;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid #31634e;
+        border-radius: 0.5rem;
+        margin: 0.3rem 0.25rem 0.3rem 0;
+      }
+      button {
+        cursor: pointer;
+        background: #205742;
+        color: white;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      #reset {
+        background: white;
+        color: #205742;
+      }
+      :focus-visible {
+        outline: 3px solid #9d4b0e;
+        outline-offset: 3px;
+      }
+      #status {
+        font-weight: bold;
+        margin-bottom: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="tag">Lógica e algoritmos</p>
+      <h1>Travessia do rio</h1>
+      <p>Leva o lobo, a cabra e a couve para a outra margem.</p>
+      <ul>
+        <li>
+          O barqueiro pode atravessar sozinho ou levar um passageiro ou carga.
+        </li>
+        <li>Sem o barqueiro, o lobo come a cabra e a cabra come a couve.</li>
+      </ul>
+      <section class="board" aria-label="Margens do rio">
+        <svg
+          class="landscape"
+          viewBox="0 0 800 400"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <rect width="800" height="400" fill="#bde9f4" />
+          <path
+            d="M0 138 Q175 36 371 146 Q590 30 800 141 V400 H0Z"
+            fill="#7dbd83"
+          />
+          <path
+            d="M0 157 Q160 126 337 154 L198 400 H0Z M800 157 Q640 126 463 154 L602 400 H800Z"
+            fill="#b5d47f"
+          />
+          <path d="M337 154 Q399 147 463 154 L602 400 H198Z" fill="#46a9ce" />
+          <path
+            class="ripples"
+            d="M310 210h49m35 25h78m-168 45h35m96 42h63m-232 47h87m22-175h43"
+            stroke="#d7f7ff"
+            stroke-width="4"
+            stroke-linecap="round"
+            opacity=".75"
+          />
+          <g fill="#fafdf7">
+            <ellipse cx="152" cy="68" rx="52" ry="15" />
+            <ellipse cx="160" cy="59" rx="26" ry="18" />
+            <ellipse cx="626" cy="54" rx="53" ry="13" />
+          </g>
+          <g fill="#528f52">
+            <path d="M38 320l32-92 30 92Z M710 323l33-91 32 91Z" />
+            <circle cx="119" cy="350" r="14" />
+            <circle cx="684" cy="359" r="16" />
+          </g>
+        </svg>
+        <button
+          class="dock"
+          data-side="0"
+          type="button"
+          aria-label="Atravessar para a margem inicial"
+          title="Atravessar para a margem inicial"
+        >
+          ←
+        </button>
+        <button
+          class="dock"
+          data-side="1"
+          type="button"
+          aria-label="Atravessar para a outra margem"
+          title="Atravessar para a outra margem"
+        >
+          →
+        </button>
+        <div class="outcome" id="outcome" aria-hidden="true" hidden></div>
+        <div class="boat" id="boat" aria-hidden="true">
+          <svg viewBox="0 0 100 70">
+            <path
+              d="M4 45h92L78 65H23Z"
+              fill="#a55a38"
+              stroke="#583427"
+              stroke-width="4"
+            />
+            <path d="M29 45V29q10-13 21 0v16" fill="#d55438" />
+            <circle cx="39" cy="20" r="10" fill="#c98759" />
+            <path
+              d="M25 17h28M30 16l3-10h12l4 10"
+              fill="#f8cc6d"
+              stroke="#7c5028"
+              stroke-width="4"
+            />
+            <path d="M21 57l34-25" stroke="#593921" stroke-width="5" /></svg
+          ><span id="boat-cargo"></span>
+        </div>
+        <div class="bank">
+          <h2>Margem inicial</h2>
+          <ul id="left"></ul>
+        </div>
+        <div class="bank">
+          <h2>Outra margem</h2>
+          <ul id="right"></ul>
+        </div>
+      </section>
+      <section class="panel" aria-label="Controlos">
+        <p>
+          Clica numa figura da margem do barco para a levar. Clica de novo para
+          a retirar. Clica na seta da margem de destino ou em «Atravessar». Sem
+          carga, o barqueiro atravessa sozinho.
+        </p>
+        <button id="cross" type="button">Atravessar</button>
+        <button id="reset" type="button">Recomeçar</button>
+        <p id="status" role="status" aria-atomic="true"></p>
+      </section>
+      <section class="panel">
+        <h2>Histórico das jogadas</h2>
+        <ol id="history"></ol>
+        <p>
+          Antes de jogar, escreve uma sequência de travessias. Testa-a e compara
+          com o histórico. Consegues encontrar a sequência mais curta?
+        </p>
+      </section>
+    </main>
+    <script>
+      const names = {
+        boat: "Barqueiro e barco",
+        wolf: "Lobo",
+        goat: "Cabra",
+        cabbage: "Couve",
+      };
+      const pictures = {
+        wolf: '<path d="M10 12l17 11 23-9-3 26-9 13H22L9 39Z" fill="#657786"/><path d="M11 13l3 18 11-8m25-8-5 17-11-9" fill="#a9bdc4"/><path d="M19 39l11 3 12-4-5 14H24Z" fill="#c7d6dc"/><path d="M19 32h5m13 0h5m-15 12h7" stroke="#17292e" stroke-width="3" stroke-linecap="round"/>',
+        goat: '<path d="M22 24Q9 18 13 8q8 2 13 14m11 0Q43 8 50 8q3 10-10 16" fill="#a17449"/><path d="M21 28Q5 20 7 34q7 8 15 1m17-7q16-8 14 6-7 8-15 1" fill="#d4b7a1"/><path d="M18 30q2-11 12-11t12 11l-4 16-8 11-8-11Z" fill="#f3e4cb" stroke="#8d6d57" stroke-width="2"/><path d="M22 32h4m9 0h4m-12 11h7" stroke="#382a26" stroke-width="3" stroke-linecap="round"/>',
+        cabbage:
+          '<circle cx="30" cy="33" r="22" fill="#437e50"/><path d="M30 53Q4 41 14 23q10-4 16 14 6-18 16-14 10 18-16 30" fill="#78b85c"/><path d="M30 48Q13 24 30 13q17 11 0 35" fill="#a8cf70"/><path d="M30 23v28m-13-17 11 13m15-13L32 47" fill="none" stroke="#356545" stroke-width="2"/>',
+      };
+      const cross = document.querySelector("#cross");
+      const docks = document.querySelectorAll(".dock");
+      const outcome = document.querySelector("#outcome");
+      const status = document.querySelector("#status");
+      const history = document.querySelector("#history");
+      const boat = document.querySelector("#boat");
+      const boatCargo = document.querySelector("#boat-cargo");
+      const banks = [
+        document.querySelector("#left"),
+        document.querySelector("#right"),
+      ];
+      let positions;
+      let moves;
+      let finished;
+      let selected = "";
+      let sailing = false;
+      let crossingTimer;
+
+      function figure(item) {
+        return (
+          '<svg viewBox="0 0 60 60" aria-hidden="true">' +
+          pictures[item] +
+          "</svg>"
+        );
+      }
+
+      function danger({ boat, wolf, goat, cabbage }) {
+        if (goat === boat) return "";
+        if (wolf === goat) return "O lobo ficou sozinho com a cabra.";
+        if (goat === cabbage) return "A cabra ficou sozinha com a couve.";
+        return "";
+      }
+
+      function render() {
+        for (const [side, bank] of banks.entries()) {
+          bank.replaceChildren();
+          for (const [item, position] of Object.entries(positions)) {
+            if (item !== "boat" && position !== side) continue;
+            const entry = document.createElement("li");
+            if (item === "boat") {
+              entry.textContent = names[item];
+              entry.className = "boat-label";
+              entry.setAttribute("aria-hidden", String(position !== side));
+            } else {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "figure";
+              button.innerHTML = figure(item) + names[item];
+              button.disabled = finished || sailing || side !== positions.boat;
+              button.setAttribute("aria-pressed", String(selected === item));
+              button.addEventListener("click", () => {
+                selected = selected === item ? "" : item;
+                status.textContent = selected
+                  ? names[selected] + " a bordo."
+                  : "Barco sem carga.";
+                render();
+                bank.querySelector('[data-item="' + item + '"]').focus();
+              });
+              button.dataset.item = item;
+              entry.append(button);
+            }
+            bank.append(entry);
+          }
+          if (bank.children.length === 1 && positions.boat !== side) {
+            const label = bank.firstElementChild;
+            label.textContent = "Margem vazia";
+            label.removeAttribute("aria-hidden");
+          }
+        }
+        boatCargo.innerHTML = selected ? figure(selected) : "";
+        cross.disabled = finished || sailing;
+        for (const dock of docks) {
+          dock.disabled =
+            cross.disabled || Number(dock.dataset.side) === positions.boat;
+        }
+      }
+
+      function reset() {
+        clearTimeout(crossingTimer);
+        outcome.hidden = true;
+        delete outcome.dataset.result;
+        sailing = false;
+        selected = "";
+        boat.classList.remove("arrived");
+        positions = { boat: 0, wolf: 0, goat: 0, cabbage: 0 };
+        moves = 0;
+        finished = false;
+        history.replaceChildren();
+        render();
+        status.textContent = "Escolhe a primeira travessia.";
+      }
+
+      function startCrossing() {
+        if (finished || sailing) return;
+        const item = selected;
+        const destination = 1 - positions.boat;
+        sailing = true;
+        render();
+        boat.classList.toggle("arrived", Boolean(destination));
+        status.textContent = "A atravessar o rio…";
+        const reducedMotion = matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        crossingTimer = setTimeout(
+          () => finishCrossing(item, destination),
+          reducedMotion ? 0 : 900,
+        );
+      }
+
+      cross.addEventListener("click", startCrossing);
+      for (const dock of docks) dock.addEventListener("click", startCrossing);
+
+      function finishCrossing(item, destination) {
+        sailing = false;
+        selected = "";
+        positions.boat = destination;
+        if (item) positions[item] = destination;
+        moves++;
+
+        const entry = document.createElement("li");
+        const direction = destination ? "Ida" : "Volta";
+        entry.textContent = item
+          ? direction + " com " + names[item]
+          : direction + " sem carga";
+        history.append(entry);
+
+        const problem = danger(positions);
+        const won = Object.values(positions).every(
+          (position) => position === 1,
+        );
+        finished = Boolean(problem || won);
+        render();
+
+        if (problem) {
+          status.textContent = problem + " Recomeça e testa outra sequência.";
+        } else if (won) {
+          status.textContent = "Travessia concluída em " + moves + " jogadas!";
+        } else {
+          status.textContent =
+            "Jogada " +
+            moves +
+            ". Barqueiro na " +
+            (destination ? "outra margem." : "margem inicial.");
+        }
+        if (finished) {
+          outcome.textContent = won
+            ? "★ Travessia concluída!"
+            : "Travessia falhada";
+          outcome.dataset.result = won ? "win" : "loss";
+          outcome.hidden = false;
+          document.querySelector("#reset").focus();
+        } else if (document.activeElement === document.body) cross.focus();
+      }
+
+      document.querySelector("#reset").addEventListener("click", () => {
+        reset();
+        cross.focus();
+      });
+      reset();
+    </script>
+  </body>
+</html>
